@@ -9,7 +9,8 @@ use std::collections::VecDeque;
 /// Compute Value at Risk (VaR) using historical simulation.
 ///
 /// Returns the SIGNED return quantile at the `(1 - percentile)` tail: negative values
-/// represent losses (e.g. `-0.02` = 2% loss). Negate for a positive loss magnitude.
+/// represent losses (e.g. `-0.02` = 2% loss). Use `(-var).max(Decimal::ZERO)` for a
+/// non-negative loss magnitude.
 pub fn historical_var(returns: &[Decimal], percentile: f64) -> Option<Decimal> {
     if returns.is_empty() || percentile <= 0.0 || percentile >= 1.0 {
         return None;
@@ -87,7 +88,9 @@ impl RollingStats {
         variance.sqrt()
     }
 
-    /// Current Sharpe ratio (annualized, assuming daily returns).
+    /// Current Sharpe ratio (annualized by √252, assuming daily returns).
+    ///
+    /// `risk_free_rate` is the DAILY risk-free rate (e.g. annual ÷ 252).
     pub fn sharpe_ratio(&self, risk_free_rate: Decimal) -> Option<Decimal> {
         let mean = self.mean()?;
         let std = self.std()?;
@@ -99,7 +102,8 @@ impl RollingStats {
         Some((mean - risk_free_rate) / std * sqrt_252)
     }
 
-    /// Current maximum drawdown in the window.
+    /// Current maximum peak-to-trough drawdown in the window, as a fraction
+    /// (e.g. `0.05` = 5%). Push equity/price levels — not raw returns — for drawdown.
     pub fn max_drawdown(&self) -> Option<Decimal> {
         if self.window.is_empty() {
             return None;

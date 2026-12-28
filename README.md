@@ -6,7 +6,7 @@
 
 [![Rust](https://img.shields.io/badge/rust-1.85%2B-orange)](https://www.rust-lang.org)
 [![License](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-unit%20%7C%20integration%20%7C%20e2e%20%7C%20perf-green)](docs/TESTING.md)
+[![Tests](https://img.shields.io/badge/tests-51%20passing-brightgreen)](docs/TEST_REPORT.md)
 
 ---
 
@@ -15,6 +15,7 @@
 - [Philosophy](#philosophy)
 - [Architecture](#architecture)
 - [Workspace Crates](#workspace-crates)
+- [Risk Metrics Convention](#risk-metrics-convention)
 - [Design Patterns](#design-patterns)
 - [Quick Start](#quick-start)
 - [Testing Strategy](#testing-strategy)
@@ -89,6 +90,23 @@ This project is built on three pillars:
 
 ---
 
+## Risk Metrics Convention
+
+`quant-risk` operates on **signed decimal returns** (`Decimal`): `0.02` = +2%, `-0.03` = −3%.
+
+| Function / Method | Return value | Convention |
+|-------------------|--------------|------------|
+| `historical_var(returns, α)` | **Signed return quantile** at zero-based index `floor((1 − α) × N)` of ascending-sorted returns | Negative = loss (e.g. `-0.03` = 3% loss). Use `(-var).max(Decimal::ZERO)` for a non-negative loss magnitude (not bare negation: in a bull market the tail quantile can be positive). |
+| `historical_cvar(returns, α)` | **Signed mean of all returns `≤ VaR`** | Also negative for losses; convert to loss magnitude the same way. |
+| `RollingStats::sharpe_ratio(rf)` | `(mean − rf) / std × √252` | Annualized assuming **daily** returns; `rf` is the **daily** risk-free rate (e.g. annual ÷ 252). Feed returns. |
+| `RollingStats::max_drawdown()` | Peak-to-trough drawdown `(peak − value) / peak` as a fraction | Feed **equity or price levels** — not raw returns (`0.05` = 5%). |
+
+**Example** (15 daily returns from chapter 5): at `α = 0.90`, `historical_var` returns `-0.03` (3% loss) and `historical_cvar` returns `-0.035` (3.5% average tail loss). At `α = 0.95` on the same series, both return `-0.04` (4% loss).
+
+The interactive [WebAssembly lab on GitHub Pages](https://kevincouton.github.io/ferrous-quant/#lab) compiles `crates/quant-risk/src/lib.rs` unmodified and converts these signed return quantiles to positive loss magnitudes with `(-x).max(0)` in its harness. Full details and edge cases: [`docs/TEST_REPORT.md` §2.4](docs/TEST_REPORT.md).
+
+---
+
 ## Design Patterns
 
 We adopt and adapt classical design patterns for Rust's ownership and trait system. Each pattern is:
@@ -137,6 +155,8 @@ cargo build --workspace
 
 ### Run with Podman
 
+> **Status note:** `Justfile` defines `podman-*` recipes, but `deploy/compose.yml` and `deploy/Dockerfile` are **not currently committed** in this repository, so these container commands are not runnable out of the box yet.
+
 ```bash
 # Start the full stack
 just podman-up
@@ -150,19 +170,26 @@ podman run --rm -it ferrous-quant-cli:latest --help
 
 ### Run Tests
 
+Currently **49 unit tests + 2 doc tests (51 total)** pass across all 10 crates — verified from a clean clone with `cargo test --workspace --locked`:
+
 ```bash
-# All tests
-cargo test --workspace
+# All committed tests (49 unit + 2 doc tests passing)
+cargo test --workspace --locked
 
-# With coverage
-cargo llvm-cov --workspace --html
+# Check formatting and run clippy (warnings are non-blocking; -D warnings currently fails)
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets
 
-# Benchmarks
-cargo bench --workspace
-
-# E2E tests (requires IB Gateway paper account)
-cargo test --workspace --features e2e
+# Run all 6 educational examples
+cargo run -p quant-book --bin ch01_design_patterns
 ```
+
+Notes on tooling flags previously documented here:
+- `cargo test --workspace --features e2e` **fails** — no `e2e` feature is defined in the manifests yet.
+- `cargo bench --workspace` runs **0 benchmarks** — no `benches/` targets are committed yet.
+- `cargo llvm-cov` requires installing `cargo-llvm-cov` separately (note: run `cargo llvm-cov` alone, never inside tests that spawn nested `cargo` commands).
+
+See [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md) for measured per-crate results and clippy breakdown.
 
 ---
 
@@ -171,13 +198,13 @@ cargo test --workspace --features e2e
 | Level | Scope | Tools | Location |
 |-------|-------|-------|----------|
 | **Unit** | Individual functions, types | `#[test]` + `proptest` | `src/` inline |
-| **Integration** | Module interactions, APIs | `tests/` directories | `tests/integration/` |
-| **E2E** | Full workflows, broker APIs | `tests/e2e/` + Docker | `tests/e2e/` |
-| **Performance** | Latency, throughput | `criterion.rs` | `benches/` |
-| **Property** | Invariants, correctness | `proptest` | Mixed |
-| **Fuzz** | Edge cases, panics | `cargo-fuzz` | `fuzz/` |
+| **Integration** | Module interactions, APIs | `tests/` directories | *Planned — none committed yet* |
+| **E2E** | Full workflows, broker APIs | `tests/e2e/` + feature flag | *Planned — no `e2e` feature committed yet* |
+| **Performance** | Latency, throughput | `criterion.rs` | *Planned — no `benches/` targets committed yet* |
+| **Property** | Invariants, correctness | `proptest` | `quant-core` (`proptest` dev-dependency) |
+| **Fuzz** | Edge cases, panics | `cargo-fuzz` | *Planned* |
 
-See [`docs/TESTING.md`](docs/TESTING.md) for detailed testing philosophy and examples.
+Current verified suite is inline unit tests + doc tests. See [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md) for the measured test report and roadmap.
 
 ---
 
@@ -197,7 +224,7 @@ podman-compose -f compose.dev.yml up -d
 # - Redpanda (event streaming)
 ```
 
-See [`deploy/`](deploy/) for Kubernetes manifests and [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+> **Status note:** `compose.dev.yml`, `deploy/` manifests, and `docs/DEPLOYMENT.md` referenced above are **not currently committed** in this repository (they are also referenced by `Justfile`). Local non-container verification commands that do work today are listed under [Run Tests](#run-tests).
 
 ---
 

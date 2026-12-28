@@ -27,12 +27,18 @@ fn main() -> Result<()> {
     );
 
     let mut stats = RollingStats::new(5);
+    let mut equity_stats = RollingStats::new(5);
+    let mut equity = Decimal::ONE;
+    let one = Decimal::ONE;
     for r in &returns {
         stats.push(*r);
+        equity *= one + *r;
+        equity_stats.push(equity);
         if let (Some(mean), Some(sharpe)) = (stats.mean(), stats.sharpe_ratio(Decimal::ZERO)) {
+            let max_dd = equity_stats.max_drawdown().unwrap_or(Decimal::ZERO);
             println!(
-                "window mean={mean:.4}, annualized Sharpe={sharpe:.3}, maxDD={:?}",
-                stats.max_drawdown()
+                "window mean={mean:.4}, annualized Sharpe={sharpe:.3}, maxDD={:.2}%",
+                max_dd * Decimal::from(100)
             );
         }
     }

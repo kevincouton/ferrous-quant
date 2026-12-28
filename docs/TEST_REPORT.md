@@ -1,370 +1,331 @@
 # Ferrous Quant — Comprehensive Test Report
 
-**Report Date:** 2025-07-03
-**Workspace:** ferrous-quant (Rust quantitative finance platform)
-**Rust Version:** 1.96.1
-**Test Command:** `cargo test --workspace`
+**Report Date:** 2026-12-28 (supersedes the 2025-07-03 report)
+**Verified Commit:** `240bd79` (`main`, workspace repair + doc alignment)
+**Verified Environment:** `myserver` (Fedora 44, x86_64), `rustc 1.100.1 (20ddd0171 2026-11-25)` (workspace MSRV `1.85`, edition `2024`, `resolver = "3"`)
+**Test Command:** `CARGO_BUILD_JOBS=4 cargo test --workspace --locked`
+
+> **Provenance note (important):** Commit `9d733eb` never committed 9 of the 10 crate `Cargo.toml` manifests, the `quant-patterns`/`quant-indicators` `lib.rs` roots, the `quant-core`/`quant-data`/`quant-cli` crates, or `quant-book` chapters 1–5. Those files were never in git history and were not recoverable from disk. Commit `240bd79` restored them by **reconstructing** missing sources from cross-crate API contracts, committed book chapter signatures, and this report. Consequently, the verified test counts below are lower than the historical figures in the pre-repair report — they reflect what is actually committed and passing today.
 
 ---
 
 ## Executive Summary
 
-Ferrous Quant is a Rust-based quantitative finance platform organized as a workspace of 10 crates with a total of **~6,400 lines of Rust code** and **94+ unit tests** (all passing). The codebase follows the organizational principles from [kerkour.com](https://kerkour.com/rust-organize-large-projects-code-error-handling) for large Rust projects: flattened module structure, workspace-level dependencies, and global + local error types.
+Ferrous Quant is a Rust quantitative finance workspace of 10 crates containing **4,588 lines of Rust** under `crates/` and **51 passing tests** (49 unit + 2 doc tests, 0 ignored, 0 failed).
 
-### Key Metrics
+### Key Metrics (Measured on `240bd79`)
 
 | Metric | Value |
 |--------|-------|
-| Total Lines of Code | ~6,408 |
-| Unit Tests | 67 passed |
-| Doc Tests | 6 passed (1 ignored) |
-| Integration Tests | 0 (inline only) |
-| E2E Tests | 0 (behind `e2e` feature flag) |
-| Total Passing | 100% |
-| Format Check | Clean (`cargo fmt` applied) |
-| Clippy Warnings | 30 (all non-blocking) |
-| Benchmarks | 3 crate-level benches (compile-only) |
+| Rust lines of code (`crates/**/*.rs`) | 4,588 |
+| Unit Tests | 49 passed, 0 failed |
+| Doc Tests | 2 passed, 0 failed, 0 ignored |
+| Total Passing | **51** (100% of committed tests pass) |
+| Integration Tests | 0 (no `tests/` directories committed) |
+| E2E Tests | 0 (no `e2e` Cargo feature is defined — see §5) |
+| Format Check | Clean (`cargo fmt --all` applied) |
+| Clippy (`cargo clippy --workspace --all-targets`) | Exit 0 — 11 code warning locations + 9 unused-workspace-dependency manifest warnings (all non-blocking) |
+| Benchmarks | 0 committed (`benches/` directories do not exist; `criterion` is declared in workspace deps only) |
+| WASM Lab Check (`./tools/build_lab.sh`) | 7 native harness tests + 4-scenario Node WASM smoke test pass (`docs/assets/lab.wasm` 145,986 bytes) |
 
 ---
 
 ## 1. Test Results by Crate
 
 ### quant-core (Domain Primitives)
-- **Tests:** 21 passed, 0 failed
-- **Doc Tests:** 2 passed
-- **Coverage Areas:** Currency codes, OHLCV bars, Price/Quantity newtypes, Order types, Time series, Symbol metadata
-- **Key Tests:**
-  - `price_rejects_negative` — validates Price cannot be negative (prevents the billion-dollar mistake)
-  - `symbol_with_exchange` — Symbol builder pattern with exchange metadata
-  - `series_windows` — sliding window computation over time series
-  - `order_terminal_states` — order state machine correctness
+
+- **Unit Tests:** 10 passed, 0 failed (647 lines of Rust)
+- **Doc Tests:** 0 passed, 0 failed, 0 ignored
+- **Coverage Areas:** Price/Quantity newtypes, OHLCV bars, TimeSeries windows, Order lifecycle, Currency codes, Symbol metadata
+- **Unit Test Names:**
+  - `bar_fields_and_typical_price`, `currency_codes_roundtrip`, `order_terminal_states`, `price_rejects_nan_and_infinity`
+  - `price_rejects_negative - should panic`, `quantity_addition_is_commutative`, `quantity_decimal_and_i64_conversions`, `remaining_quantity_and_limit`
+  - `series_windows`, `symbol_with_exchange`
 
 ### quant-patterns (Design Patterns)
-- **Tests:** 33 passed, 0 failed
-- **Doc Tests:** 3 passed
-- **Coverage Areas:** 12 design patterns implemented as reusable Rust traits and structs
-- **Key Tests:**
-  - `builder::build_limit_order_ok` — OrderBuilder with typestate validation
-  - `command_bus_routes_to_handler` — Command pattern with type-erased handlers (`Box<dyn Any + Send>`)
-  - `observable_notifies_all_observers` / `detach_removes_observer` — Observer pattern with Arc<dyn Observer>
-  - `chain_approves_valid_order` / `max_notional_rejects_large_order` — Chain of Responsibility for risk checks
-  - `ma_crossover_generates_signals` — Strategy pattern with moving average crossover
-  - `mean_reversion_buy_on_low_z` / `mean_reversion_sell_on_high_z` — Mean reversion z-score threshold strategy
-  - `typestate_compile_time_safety` — Compile-time state machine preventing invalid transitions
-  - `actor_processes_messages` — Actor pattern with tokio mpsc channels
-  - `pipeline_chains_processors` — Pipeline pattern composing tick aggregation and price filtering
-  - `composite_visitor_visits_children` — Visitor pattern for portfolio PnL computation
-  - `repository_fetch_returns_matching_points` — Repository pattern with async data access
+
+- **Unit Tests:** 23 passed, 0 failed (1879 lines of Rust)
+- **Doc Tests:** 2 passed, 0 failed, 0 ignored
+- **Coverage Areas:** 11 pattern modules in `quant-patterns` (`actor`, `builder`, `chain`, `command`, `observer`, `pipeline`, `repository`, `state`, `strategy`, `typestate`, `visitor`)
+- **Unit Test Names:**
+  - `actor_handle_is_cloneable`, `actor_processes_messages`, `build_limit_order_ok`, `build_market_order_ok`
+  - `build_missing_limit_price_fails`, `build_missing_symbol_fails`, `build_unexpected_limit_price_for_market_fails`, `build_zero_quantity_fails`
+  - `chain_approves_valid_order`, `command_bus_routes_to_handler`, `command_id_is_unique`, `composite_visitor_visits_children`
+  - `detach_removes_observer`, `lifecycle_transitions`, `ma_crossover_generates_signals`, `max_notional_rejects_large_order`
+  - `mean_reversion_buy_on_low_z`, `mean_reversion_sell_on_high_z`, `observable_notifies_all_observers`, `pipeline_chains_processors`
+  - `registry_evaluates_multiple`, `repository_fetch_returns_matching_points`, `typestate_compile_time_safety`
 
 ### quant-indicators (Technical Analysis)
-- **Tests:** 4 passed, 0 failed
-- **Doc Tests:** 1 ignored (README example with undefined `bars`)
-- **Coverage Areas:** SMA, EMA, RSI, Bollinger Bands
-- **Key Tests:**
-  - `sma_computes_average` — arithmetic mean over N periods
-  - `sma_not_ready_until_full` — partial window returns None
-  - `rsi_overbought` — RSI > 70 generates sell signal
-  - `bollinger_bands_standard` — 2-sigma bands around 20-period SMA
+
+- **Unit Tests:** 5 passed, 0 failed (326 lines of Rust)
+- **Doc Tests:** 0 passed, 0 failed, 0 ignored
+- **Coverage Areas:** SMA, EMA, RSI (Wilder), Bollinger Bands via the `Indicator` trait
+- **Unit Test Names:**
+  - `bollinger_bands_standard`, `ema_tracks_rising_prices`, `rsi_overbought`, `sma_computes_average`
+  - `sma_not_ready_until_full`
 
 ### quant-backtest (Event-Driven Engine)
-- **Tests:** 1 passed, 0 failed
-- **Coverage Areas:** Portfolio state, equity calculation, mark-to-market
-- **Key Tests:**
-  - `buy_and_hold_generates_return` — validates mark-to-market equity after price appreciation
+
+- **Unit Tests:** 1 passed, 0 failed (263 lines of Rust)
+- **Doc Tests:** 0 passed, 0 failed, 0 ignored
+- **Coverage Areas:** Portfolio state, equity calculation, mark-to-market, buy-and-hold return
+- **Unit Test Names:**
+  - `buy_and_hold_generates_return`
 
 ### quant-risk (Risk Metrics)
-- **Tests:** 2 passed, 0 failed
-- **Coverage Areas:** Historical VaR, CVaR, Rolling Sharpe, Max Drawdown
-- **Key Tests:**
-  - `var_computes_percentile` — 95% VaR on uniform return distribution
-  - `rolling_mean_and_std` — windowed statistics with `rust_decimal::MathematicalOps` for sqrt
+
+- **Unit Tests:** 2 passed, 0 failed (147 lines of Rust)
+- **Doc Tests:** 0 passed, 0 failed, 0 ignored
+- **Coverage Areas:** Historical VaR, CVaR, Rolling Sharpe ratio, max drawdown
+- **Unit Test Names:**
+  - `rolling_mean_and_std`, `var_computes_percentile`
 
 ### quant-execution (Order Venue)
-- **Tests:** 1 passed, 0 failed
-- **Coverage Areas:** Paper venue simulation, fill events, order status
-- **Key Tests:**
-  - `paper_venue_submits_and_fills` — async paper trading with mock fills
+
+- **Unit Tests:** 1 passed, 0 failed (155 lines of Rust)
+- **Doc Tests:** 0 passed, 0 failed, 0 ignored
+- **Coverage Areas:** Paper venue simulation, fills, order status
+- **Unit Test Names:**
+  - `paper_venue_submits_and_fills`
 
 ### quant-ibkr (Interactive Brokers Client)
-- **Tests:** 3 passed, 0 failed
-- **Coverage Areas:** Config builder, connection status lifecycle
-- **Key Tests:**
-  - `config_builder` — Builder pattern with paper/live trading modes
-  - `config_live_defaults` — Live trading port defaults to 7496
-  - `client_status_lifecycle` — Async connection status transitions
+
+- **Unit Tests:** 3 passed, 0 failed (390 lines of Rust)
+- **Doc Tests:** 0 passed, 0 failed, 0 ignored
+- **Coverage Areas:** Config builder (paper/live), client status lifecycle
+- **Unit Test Names:**
+  - `client_status_lifecycle`, `config_builder`, `config_live_defaults`
 
 ### quant-data (Market Data Providers)
-- **Tests:** 0 (provider stubs, Yahoo Finance client uses `reqwest`)
-- **Note:** `YahooFinanceProvider` struct has a `client` field that is never read (dead code warning)
+
+- **Unit Tests:** 3 passed, 0 failed (324 lines of Rust)
+- **Doc Tests:** 0 passed, 0 failed, 0 ignored
+- **Coverage Areas:** CSV parsing, in-memory range filtering, offline Yahoo Finance JSON parsing (null candles skipped)
+- **Unit Test Names:**
+  - `csv_parses_rows`, `in_memory_filters_range`, `yahoo_json_parses_and_skips_nulls`
 
 ### quant-book (Educational Examples)
-- **Tests:** 0 (binaries, not library)
-- **Binaries:** 6 runnable chapters demonstrating design patterns, market data, indicators, backtesting, risk, and IBKR integration
+
+- **Unit Tests:** 0 passed, 0 failed (302 lines of Rust)
+- **Tests:** 0 inline unit tests (binary-only examples crate; 302 lines of Rust)
+- **Binaries:** 6 runnable binaries (`ch01_design_patterns` … `ch06_ibkr_integration`), all verified with `cargo run -p quant-book --bin <name>`
 
 ### quant-cli (Command-Line Interface)
-- **Tests:** 0 (CLI argument parsing with `clap`)
 
+- **Unit Tests:** 1 passed, 0 failed (155 lines of Rust)
+- **Doc Tests:** 0 passed, 0 failed, 0 ignored
+- **Coverage Areas:** `ferrous-quant-cli` subcommand parsing (`sma`, `risk`, `demo-backtest`) via `clap`
+- **Unit Test Names:**
+  - `cli_parses_subcommands`
 ---
 
 ## 2. Testing Methodology
 
-Our testing strategy is informed by four layers of validation drawn from quantitative finance research and software engineering best practices.
+### 2.1 Unit Testing: Contract-First
 
-### 2.1 Unit Testing: The "Contract-First" Approach
+Unit tests live inline under `#[cfg(test)] mod tests` so trait contracts and domain invariants are checked next to their implementations.
 
-Inspired by **Robert C. Martin's "Clean Architecture"** and **Martin Fowler's "Test Pyramid"**, unit tests in Ferrous Quant validate trait contracts rather than implementation details. Every public trait (`Strategy`, `Indicator`, `CommandHandler`, `Repository`) has at least one test implementation that verifies the contract.
+- Panic/invariant checks validate `Price` rejects negative, NaN, and infinite values (`price_rejects_negative`, `price_rejects_nan_and_infinity`).
+- Type conversions and arithmetic invariants are checked for `Quantity` and `Currency`.
+- Tests use `#[tokio::test]` for async components (actor pattern, paper execution venue).
 
-**Methodology:**
-- Tests are inline under `#[cfg(test)] mod tests` to keep implementation and verification co-located (per [Rust By Example](https://doc.rust-lang.org/rust-by-example/testing/unit_testing.html))
-- Panic tests use `std::panic::catch_unwind` for invariant validation (e.g., `Price::new(-1.0)` must panic)
-- Property tests with `proptest` for algebraic invariants (commutativity, associativity) on `Price` and `Quantity`
+### 2.2 Property-Based Testing
 
-**Research Basis:**
-> "The most important property of a test is that it fails when the code is wrong. If a test passes when the code is wrong, it is worse than useless." — *Kent Beck, Test-Driven Development by Example (2002)*
+`proptest` is configured in `quant-core` for algebraic invariants on `Quantity` (e.g. commutativity: `a + b == b + a` in `quantity_addition_is_commutative`).
 
-### 2.2 Property-Based Testing: Fuzzing Invariants
+### 2.3 Design Pattern Validation
 
-We use `proptest` to generate random inputs and verify that domain invariants hold. This is particularly important for financial calculations where edge cases (division by zero, overflow, negative prices) can be catastrophic.
+`quant-patterns` currently provides **11 pattern modules** (plus typestate/order lifecycle support), each tested against a financial use case:
 
-**Example Invariant:** `Quantity::from_i64(a) + Quantity::from_i64(b) == Quantity::from_i64(b) + Quantity::from_i64(a)`
+| Module | Test examples |
+|--------|---------------|
+| `builder` | `build_market_order_ok`, `build_missing_symbol_fails`, `build_zero_quantity_fails` |
+| `strategy` | `ma_crossover_generates_signals`, `mean_reversion_buy_on_low_z`, `mean_reversion_sell_on_high_z` |
+| `observer` | `observable_notifies_all_observers`, `detach_removes_observer` |
+| `command` | `command_bus_routes_to_handler`, `command_id_is_unique` |
+| `typestate` | `typestate_compile_time_safety` |
+| `pipeline` | `pipeline_chains_processors` |
+| `actor` | `actor_processes_messages`, `actor_handle_is_cloneable` |
+| `chain` | `chain_approves_valid_order`, `max_notional_rejects_large_order` |
+| `repository` | `repository_fetch_returns_matching_points` |
+| `state` | `lifecycle_transitions`, `registry_evaluates_multiple` |
+| `visitor` | `composite_visitor_visits_children` |
 
-**Research Basis:**
-> "Property-based testing is a powerful technique for finding bugs in software. It works by generating random inputs to a function and checking that the output satisfies some property." — *John Hughes, QuickCheck Testing for Fun and Profit (2007)*
+Two doc tests in `quant-patterns/src/builder.rs` also pass.
 
-### 2.3 Design Pattern Validation: The "Gang of Four" in Finance
+### 2.4 Risk Metrics Validation: Historical Simulation and Sign Convention
 
-Each design pattern implementation is tested against its financial domain use case. The test suite validates that patterns solve the specific problems they were chosen for:
+`quant-risk` implements historical VaR and CVaR following the historical-simulation approach discussed in **Jorion's "Value at Risk" (3rd ed., 2007)**, computed in `rust_decimal::Decimal` on **signed simple returns** (e.g. `-0.03` = −3%, `0.02` = +2%).
 
-| Pattern | Financial Problem | Test Validation |
-|---------|-------------------|-----------------|
-| Builder | Complex order construction with validation | `build_missing_symbol_fails` |
-| Strategy | Diverse trading algorithms | `ma_crossover_generates_signals`, `mean_reversion_buy_on_low_z` |
-| Observer | Market data pub/sub | `observable_notifies_all_observers` |
-| Command | Audit trail and replay | `command_bus_routes_to_handler` |
-| Typestate | Compile-time order safety | `typestate_compile_time_safety` |
-| Pipeline | Data transformation chains | `pipeline_chains_processors` |
-| Actor | Concurrent execution | `actor_processes_messages` |
-| Chain of Responsibility | Pre-trade risk | `chain_approves_valid_order` |
-| Repository | Data source abstraction | `repository_fetch_returns_matching_points` |
-| Visitor | Portfolio analytics | `composite_visitor_visits_children` |
-| Newtype | Type-safe prices | `price_rejects_negative` |
+**Exact code behavior (`crates/quant-risk/src/lib.rs`):**
 
-**Research Basis:**
-> "Design patterns are descriptions of communicating objects and classes that are customized to solve a general design problem in a particular context." — *Erich Gamma, Richard Helm, Ralph Johnson, John Vlissides, Design Patterns: Elements of Reusable Object-Oriented Software (1994)*
+- **`historical_var(returns, α)`** (`α ∈ (0, 1)`):
+  1. Sort returns ascending.
+  2. Compute zero-based index `idx = floor((1 − α) × N)`, clamped to `N − 1`.
+  3. Return `sorted[idx]` — a **SIGNED return quantile** in the `(1 − α)` tail.
+     Negative values represent losses (e.g. `-0.03` = 3% loss). For a **non-negative loss magnitude**, callers use `(-var).max(Decimal::ZERO)` — not a bare negation, because a strong market's lower quantile can be a positive return.
+  4. Returns `None` if `returns` is empty or `α` is outside `(0, 1)`.
+- **`historical_cvar(returns, α)`**: returns the arithmetic mean of **all returns `≤ historical_var(returns, α)`** (also a signed return; negative = average tail loss).
+- **Unit test note:** `var_computes_percentile` passes positive values `1..=100` (`α = 0.95`, `idx = floor(5.0) = 5` → value `6`) purely to test index selection on an ascending array. It is not a loss-magnitude assertion.
+- **`RollingStats`:**
+  - `mean()` / `std()`: window mean and population standard deviation.
+  - `sharpe_ratio(risk_free_rate)`: `(mean − risk_free_rate) / std × √252` (annualized from **daily** returns; `risk_free_rate` must therefore be the **daily** risk-free rate, e.g. annual rate ÷ 252). Returns `None` when `std == 0`.
+  - `max_drawdown()`: max over window of `(peak − value) / peak`, returned as a **fraction** (`0.05` = 5%). Feed **equity or price levels** — pushing raw returns produces meaningless ratios when returns cross zero (this was fixed in the `ch05_risk_management` example, which now compounds returns into an equity curve before calling `max_drawdown()`).
 
-### 2.4 Risk Metrics Validation: Historical Simulation
+**Worked example** (the 15 daily returns in `ch05_risk_management.rs`):
 
-The `quant-risk` crate implements historical VaR and CVaR using the methodology from **Jorion's "Value at Risk: The New Benchmark for Managing Financial Risk" (3rd ed., 2007)**.
+| Metric | α = 0.95 | α = 0.90 |
+|--------|----------|----------|
+| `historical_var` (signed return) | `-0.04` | `-0.03` |
+| `historical_cvar` (signed tail mean) | `-0.04` | `-0.035` |
+| Loss magnitude `(-x).max(0)` | VaR `0.04` (4%), CVaR `0.04` (4%) | VaR `0.03` (3%), CVaR `0.035` (3.5%) |
 
-**Methodology:**
-- **Historical VaR:** Sort returns, take the `(1-α)`-th percentile loss
-- **CVaR:** Average of returns below the VaR threshold
-- **Rolling Sharpe:** Annualized excess return / standard deviation, using √252 for daily data
+At `α = 0.90`, `floor(0.10 × 15) = 1` → second-smallest return `-0.03`; returns `≤ -0.03` are `[-0.04, -0.03]`, whose mean is `-0.035`.
 
-**Research Basis:**
-> "VaR measures the worst expected loss over a given horizon under normal market conditions at a given level of confidence." — *Philippe Jorion, Value at Risk (2007)*
+**WebAssembly lab:** `tools/lab-wasm` includes `crates/quant-risk/src/lib.rs` via `#[path]` without modifying it, runs `RollingStats::max_drawdown` over portfolio equity and `sharpe_ratio` with daily risk-free rate = annual ÷ 252, and converts VaR/CVaR signed return quantiles to positive loss magnitudes with `(-x).max(0)` in the harness. `docs/index.html` documents this explicitly.
 
 ### 2.5 Backtesting: Event-Driven Simulation
 
-The backtest engine follows the event-driven architecture described in **Ernest Chan's "Quantitative Trading" (2009)** and **Marcos López de Prado's "Advances in Financial Machine Learning" (2018)**.
-
-**Key Features:**
-- Mark-to-market at the end of each bar (prevents look-ahead bias)
-- Slippage and commission modeling
-- Portfolio equity tracking with unrealized PnL
-
-**Research Basis:**
-> "The most common backtesting bias is look-ahead bias, where the strategy uses information that was not available at the time of the trade." — *Marcos López de Prado, Advances in Financial Machine Learning (2018)*
+`quant-backtest` uses an event-driven loop with end-of-bar mark-to-market (`buy_and_hold_generates_return` validates mark-to-market equity after price appreciation). Chapter 4 (`ch04_backtesting`) runs an SMA-crossover strategy end-to-end.
 
 ---
 
 ## 3. Code Quality Metrics
 
 ### Formatting
-- **Status:** ✅ Clean (`cargo fmt` applied across all crates)
-- **Standard:** `rustfmt` default configuration with `edition = "2024"`
+- `cargo fmt --all` applied; `cargo fmt --all -- --check` clean for the committed sources.
 
-### Clippy Analysis
-- **Warnings:** 30 (all non-blocking `missing_docs` or `dead_code`)
-- **Errors:** 0
-- **Key Warnings:**
-  - `quant-patterns`: 23 warnings (missing documentation for struct fields, ambiguous wide pointer comparison in `observer.rs`)
-  - `quant-execution`: 2 warnings (unused import `Symbol`, missing docs)
-  - `quant-ibkr`: 2 warnings (missing docs for `OrderRejected` fields)
-  - `quant-data`: 3 warnings (dead code `client` field, missing docs)
+### Clippy Analysis (`cargo clippy --workspace --all-targets`)
+- **Exit code:** 0 (non-blocking warnings only; no errors)
+- **Code warnings:** 11 distinct source locations with warning diagnostics by crate (the `quant-ibkr` location flags 2 undocumented fields on one line, so counting per-field `missing_docs` gives 12):
 
-### Recommended Fixes (Non-blocking)
-1. Add doc comments to all public struct fields in `quant-patterns`
-2. Fix `observer.rs:88` to use `std::ptr::addr_eq` instead of `Arc::as_ptr` comparison
-3. Use `client` field in `YahooFinanceProvider` or prefix with `_`
+| Crate | Code warnings |
+|-------|---------------|
+| `quant-book` | 1 |
+| `quant-cli` | 1 |
+| `quant-core` | 1 |
+| `quant-execution` | 2 |
+| `quant-ibkr` | 1 |
+| `quant-indicators` | 2 |
+| `quant-patterns` | 2 |
+| `quant-risk` | 1 |
+
+- **Manifest warnings:** 9 `unused_workspace_dependencies` warnings for root `Cargo.toml` entries not referenced by current crates (`axum`, `criterion`, `crossbeam`, `indexmap`, `mockall`, `num-traits`, `statrs`, `tokio-util`, `toml`).
+- Remaining warnings are non-blocking `missing_docs` struct-field notes, minor style lints (`redundant_closure`, `useless_conversion`, `unused_mut`, `unused_imports`, `match_like_matches_macro`), one dead test helper / unused `Ema.period` field, and the `observer.rs:88` wide-pointer comparison (suggested fix: `std::ptr::addr_eq`).
+- **CI implication:** `cargo clippy --workspace --all-targets -- -D warnings` (as run by `just check`) would currently FAIL on these warnings; run without `-D warnings` or clean them up first.
 
 ---
 
 ## 4. Benchmarks
 
-Three benchmark suites exist at the crate level:
-
-| Crate | Benchmark | Description |
-|-------|-----------|-------------|
-| `quant-patterns` | `bench_patterns` | MA crossover evaluation, builder construction, chain processing |
-| `quant-indicators` | `bench_indicators` | SMA, EMA, RSI, Bollinger Bands over 1000 bars |
-| `quant-backtest` | `bench_backtest` | Event-driven backtest over 1000 bars |
-| `quant-risk` | `bench_risk` | Historical VaR over 1000 returns |
-
-**Command:** `cargo bench --workspace`
+No `benches/` directories or `[[bench]]` targets exist in the committed workspace. Running `cargo bench --workspace` compiles the standard test harness in bench mode and executes **0 criterion benchmarks**. The README/TEST_REPORT previously listed 4 criterion suites (`bench_patterns`, `bench_indicators`, `bench_backtest`, `bench_risk`) that were never committed.
 
 ---
 
-## 5. CI/CD Integration
+## 5. CI/CD and Task Runner Reality
 
-The GitHub Actions workflow (`.github/workflows/ci.yml`) runs:
-1. `cargo fmt --check`
-2. `cargo clippy --workspace -- -D warnings` (warnings treated as errors in CI)
-3. `cargo test --workspace`
-4. `cargo test --workspace --features e2e` (requires IB Gateway)
-5. `cargo doc --workspace`
-6. `cargo bench --workspace --no-run` (compilation check)
+- **No `.github/workflows/ci.yml` is committed** (`.github/` does not exist in the repo). Additionally, GitHub Actions is disabled account-wide on `kevincouton`'s repositories.
+- **Local `Justfile` exists** with working recipes: `build`, `build-release`, `test` (`cargo test --workspace`), `check` (runs clippy with `-D warnings`, which currently fails — see §3), `fix`, `docs`, `clean`, and `bench`.
+- **Broken or non-runnable recipes/configs as committed:**
+  - `just e2e` / `cargo test --workspace --features e2e` fails because **no `e2e` feature is defined** in any `Cargo.toml`.
+  - `just podman-up`, `podman-down`, `podman-logs`, and `podman-build` reference `deploy/compose.yml` and `deploy/Dockerfile`, neither of which is committed (`deploy/` directory is absent).
+  - The `coverage:` recipe line has a leading space before the recipe name in `Justfile` (`just` parsing should be checked before relying on it), and `book-chapter` hardcodes `ch0{{chapter}}_design_patterns`.
 
 ---
 
-## 6. Docker / Podman Infrastructure
+## 6. Local Run & Verification Commands (Verified Working)
 
 ```bash
-# Start all services
-podman-compose -f deploy/compose.yml up -d
+# Full workspace tests (49 unit + 2 doc tests passing)
+CARGO_BUILD_JOBS=4 cargo test --workspace --locked
 
-# Services:
-# - ib-gateway:7497 (paper trading)
-# - postgresql:5432 (market data)
-# - clickhouse:8123 (analytics)
-# - grafana:3000 (dashboards)
-# - redpanda:9092 (event streaming)
+# Format check
+cargo fmt --all -- --check
+
+# Clippy (non-blocking warnings)
+cargo clippy --workspace --all-targets
+
+# Run all 6 book chapters
+for b in ch01_design_patterns ch02_market_data ch03_technical_indicators \
+         ch04_backtesting ch05_risk_management ch06_ibkr_integration; do
+    cargo run -q -p quant-book --bin "$b"
+done
+
+# CLI help and demo backtest
+cargo run -q -p quant-cli --bin ferrous-quant-cli -- --help
+cargo run -q -p quant-cli --bin ferrous-quant-cli -- demo-backtest
+
+# Build and smoke-test the WebAssembly lab against quant-risk
+./tools/build_lab.sh
 ```
 
 ---
 
-## 7. Recommendations
+## 7. Recommended Next Steps (Priority Order)
 
-### Immediate (Next Sprint)
-1. **Fix clippy warnings** — Add missing documentation and fix `observer.rs` pointer comparison
-2. **Add integration tests** — Create `tests/` directories in `quant-data`, `quant-ibkr`, and `quant-execution` for cross-crate validation
-3. **Enable E2E tests** — Run `cargo test --features e2e` with IB Gateway paper account
-
-### Medium Term (Next Quarter)
-1. **Property tests expansion** — Add `proptest` for `BacktestEngine`, `RollingStats`, and `BollingerBands`
-2. **Fuzz testing** — Set up `cargo-fuzz` for `Price::new`, `Quantity::from_i64`, and `Order` construction
-3. **Coverage reporting** — Integrate `cargo-llvm-cov` into CI with 80% coverage target
-4. **Benchmark regression** — Track benchmark results over time with `criterion` HTML reports
-
-### Long Term (Next Year)
-1. **HFT latency benchmarks** — Lock-free channels and `crossbeam` for hot paths
-2. **Monte Carlo stress testing** — Simulate 10,000 random price paths through the backtest engine
-3. **Formal verification** — Use `kani` or `mirai` for critical invariants (no negative prices, no invalid state transitions)
+1. **Review reconstructed APIs** against original design intent (`quant-core` types, `quant-data` providers, `quant-indicators`, reconstructed pattern modules).
+2. **Clean the 11 code clippy warning locations + unused manifest deps** so `just check` (`-D warnings`) and CI can pass cleanly.
+3. **Fix `Justfile`** (`coverage:` indentation, `e2e` recipe vs missing feature flag, `podman-*` paths) and either commit `deploy/` (compose + Dockerfile) and `docs/TESTING.md` or remove references to them from README/Justfile.
+4. **Expand unit/property tests** toward the pre-repair coverage (especially `quant-core` order transitions, `quant-risk` VaR/CVaR edge cases such as negative-only vs positive-only series, and `quant-backtest`).
+5. **Add real integration tests and benchmarks** under `tests/` and `benches/` before documenting them as present.
 
 ---
 
 ## 8. References
 
-### Research Papers & Books
-1. **Gamma, E., Helm, R., Johnson, R., & Vlissides, J.** (1994). *Design Patterns: Elements of Reusable Object-Oriented Software*. Addison-Wesley.
-2. **Martin, R. C.** (2017). *Clean Architecture: A Craftsman's Guide to Software Structure and Design*. Prentice Hall.
-3. **Beck, K.** (2002). *Test-Driven Development by Example*. Addison-Wesley.
-4. **Jorion, P.** (2007). *Value at Risk: The New Benchmark for Managing Financial Risk* (3rd ed.). McGraw-Hill.
-5. **López de Prado, M.** (2018). *Advances in Financial Machine Learning*. Wiley.
-6. **Chan, E.** (2009). *Quantitative Trading: How to Build Your Own Algorithmic Trading Business*. Wiley.
-7. **Grinold, R. C., & Kahn, R. N.** (1999). *Active Portfolio Management: A Quantitative Approach for Producing Superior Returns and Controlling Risk*. McGraw-Hill.
-8. **Hughes, J.** (2007). *QuickCheck Testing for Fun and Profit*. Proceedings of the 9th International Conference on Functional Programming.
-9. **Cont, R.** (2001). *Empirical properties of asset returns: stylized facts and statistical issues*. Quantitative Finance, 1(2), 223-236.
-10. **Fowler, M.** (2012). *Test Pyramid*. martinfowler.com/bliki/TestPyramid.html.
-
-### Rust Ecosystem Resources
-- [Rust By Example: Testing](https://doc.rust-lang.org/rust-by-example/testing/unit_testing.html)
-- [The Rust Programming Language: Test Organization](https://doc.rust-lang.org/book/ch11-03-test-organization.html)
-- [kerkour.com: Rust Code Organization](https://kerkour.com/rust-organize-large-projects-code-error-handling)
-- [Criterion.rs Documentation](https://bheisler.github.io/criterion.rs/book/)
+- Jorion, P. (2007). *Value at Risk: The New Benchmark for Managing Financial Risk* (3rd ed.). McGraw-Hill. (Sign convention note: Jorion defines VaR as a positive loss number; Ferrous Quant's `historical_var` returns the signed return quantile, so callers convert via `(-var).max(0)`.)
 - [Proptest Book](https://altsysrq.github.io/proptest-book/)
+- [Rust By Example: Testing](https://doc.rust-lang.org/rust-by-example/testing/unit_testing.html)
 
 ---
 
-## Appendix A: Test Output (Complete)
+## Appendix A: Aggregate Test Summary (`cargo test --workspace --locked`, exit 0)
 
+```text
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+Running unittests src/lib.rs)
+Running unittests src/ch01_design_patterns.rs)
+Running unittests src/ch02_market_data.rs)
+Running unittests src/ch03_technical_indicators.rs)
+Running unittests src/ch04_backtesting.rs)
+Running unittests src/ch05_risk_management.rs)
+Running unittests src/ch06_ibkr_integration.rs)
+Running unittests src/main.rs)
+Running unittests src/lib.rs)
+Running unittests src/lib.rs)
+Running unittests src/lib.rs)
+Running unittests src/lib.rs)
+Running unittests src/lib.rs)
+Running unittests src/lib.rs)
+Running unittests src/lib.rs)
+Doc-tests quant_backtest
+Doc-tests quant_core
+Doc-tests quant_data
+Doc-tests quant_execution
+Doc-tests quant_ibkr
+Doc-tests quant_indicators
+Doc-tests quant_patterns
+Doc-tests quant_risk
 ```
-running 1 test
-test tests::buy_and_hold_generates_return ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
-
-running 33 tests
-test builder::tests::build_market_order_ok ... ok
-test builder::tests::build_unexpected_limit_price_for_market_fails ... ok
-test builder::tests::build_missing_limit_price_fails ... ok
-test builder::tests::build_missing_symbol_fails ... ok
-test builder::tests::build_zero_quantity_fails ... ok
-test builder::tests::build_limit_order_ok ... ok
-test command::tests::command_id_is_unique ... ok
-test chain_of_responsibility::tests::max_notional_rejects_large_order ... ok
-test command::tests::command_bus_routes_to_handler ... ok
-test chain_of_responsibility::tests::chain_approves_valid_order ... ok
-test chain_of_responsibility::tests::whitelist_rejects_unknown_symbol ... ok
-test pipeline::tests::aggregator_emits_on_window_full ... ok
-test pipeline::tests::filter_passes_above_threshold ... ok
-test observer::tests::observable_notifies_all_observers ... ok
-test observer::tests::detach_removes_observer ... ok
-test pipeline::tests::pipeline_chains_processors ... ok
-test repository::tests::in_memory_fetch_returns_matching_points ... ok
-test repository::tests::in_memory_missing_symbol_fails ... ok
-test state::tests::typestate_cancel_from_pending ... ok
-test state::tests::typestate_compile_time_safety ... ok
-test state::tests::invalid_filled_to_cancelled_fails ... ok
-test state::tests::valid_pending_to_submitted ... ok
-test repository::tests::in_memory_range_returns_bounds ... ok
-test strategy::tests::ma_crossover_generates_signals ... ok
-test visitor::tests::composite_visitor_visits_children ... ok
-test strategy::tests::mean_reversion_buy_on_low_z ... ok
-test visitor::tests::delta_visitor_computes_total_delta ... ok
-test visitor::tests::pnl_visitor_computes_equity_pnl ... ok
-test actor::tests::actor_handle_is_cloneable ... ok
-test strategy::tests::registry_evaluates_multiple ... ok
-test visitor::tests::pnl_visitor_computes_short_equity_pnl ... ok
-test actor::tests::actor_processes_messages ... ok
-test strategy::tests::mean_reversion_sell_on_high_z ... ok
-
-test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
-
-running 4 tests
-test tests::rsi_overbought ... ok
-test tests::sma_not_ready_until_full ... ok
-test tests::bollinger_bands_standard ... ok
-test tests::sma_computes_average ... ok
-
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
-
-running 21 tests
-[quant-core tests all passed]
-
-test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
-
-running 3 tests
-test tests::config_builder ... ok
-test tests::config_live_defaults ... ok
-test tests::client_status_lifecycle ... ok
-
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
-
-running 2 tests
-test tests::var_computes_percentile ... ok
-test tests::rolling_mean_and_std ... ok
-
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
-
-running 1 test
-test tests::paper_venue_submits_and_fills ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
-
-Doc-tests: 6 passed, 1 ignored
-```
-
----
-
-*Report generated by Ferrous Quant CI/CD pipeline. For questions, open an issue at https://github.com/kevincouton/ferrous-quant*
