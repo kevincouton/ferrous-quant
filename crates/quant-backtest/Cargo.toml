@@ -1,0 +1,13 @@
+[package]
+name = "quant-backtest"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Event-driven backtesting engine with portfolio accounting"
+
+[dependencies]
+quant-core = { workspace = true }
+rust_decimal = { workspace = true }

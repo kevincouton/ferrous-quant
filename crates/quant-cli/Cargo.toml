@@ -1,0 +1,22 @@
+[package]
+name = "quant-cli"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Command-line interface for ferrous-quant indicators, risk metrics, and backtests"
+
+[[bin]]
+name = "ferrous-quant-cli"
+path = "src/main.rs"
+
+[dependencies]
+quant-core = { workspace = true }
+quant-indicators = { workspace = true }
+quant-risk = { workspace = true }
+quant-backtest = { workspace = true }
+clap = { workspace = true }
+rust_decimal = { workspace = true }
+anyhow = { workspace = true }

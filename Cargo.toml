@@ -43,7 +43,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 chrono = { version = "0.4", features = ["serde"] }
 
 # Numerical
-rust_decimal = { version = "1.36", features = ["mathops", "serde"] }
+rust_decimal = { version = "1.36", features = ["maths", "serde"] }
 num-traits = "0.2"
 statrs = "0.18"
 

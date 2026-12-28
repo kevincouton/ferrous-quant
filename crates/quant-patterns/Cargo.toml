@@ -1,0 +1,15 @@
+[package]
+name = "quant-patterns"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Reusable design patterns for financial trading systems"
+
+[dependencies]
+async-trait = { workspace = true }
+tracing = { workspace = true }
+tokio = { workspace = true }
+parking_lot = { workspace = true }

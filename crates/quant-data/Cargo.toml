@@ -1,0 +1,18 @@
+[package]
+name = "quant-data"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Market data ingestion abstractions and providers (Yahoo Finance, CSV, in-memory)"
+
+[dependencies]
+tokio = { workspace = true }
+quant-core = { workspace = true }
+reqwest = { workspace = true }
+async-trait = { workspace = true }
+thiserror = { workspace = true }
+serde_json = { workspace = true }
+rust_decimal = { workspace = true }

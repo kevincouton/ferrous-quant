@@ -1,0 +1,12 @@
+[package]
+name = "quant-risk"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Risk metrics: historical VaR, CVaR, rolling Sharpe and max drawdown"
+
+[dependencies]
+rust_decimal = { workspace = true }

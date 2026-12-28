@@ -8,7 +8,8 @@ use std::collections::VecDeque;
 
 /// Compute Value at Risk (VaR) using historical simulation.
 ///
-/// Returns the percentile-th loss (positive = loss).
+/// Returns the SIGNED return quantile at the `(1 - percentile)` tail: negative values
+/// represent losses (e.g. `-0.02` = 2% loss). Negate for a positive loss magnitude.
 pub fn historical_var(returns: &[Decimal], percentile: f64) -> Option<Decimal> {
     if returns.is_empty() || percentile <= 0.0 || percentile >= 1.0 {
         return None;
@@ -20,6 +21,8 @@ pub fn historical_var(returns: &[Decimal], percentile: f64) -> Option<Decimal> {
 }
 
 /// Compute Conditional VaR (CVaR / Expected Shortfall).
+///
+/// Returns the SIGNED mean of tail returns at or below `historical_var` (negative = loss).
 pub fn historical_cvar(returns: &[Decimal], percentile: f64) -> Option<Decimal> {
     if returns.is_empty() || percentile <= 0.0 || percentile >= 1.0 {
         return None;

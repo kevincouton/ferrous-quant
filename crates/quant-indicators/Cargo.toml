@@ -1,0 +1,13 @@
+[package]
+name = "quant-indicators"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "Technical analysis indicators: SMA, EMA, RSI, Bollinger Bands"
+
+[dependencies]
+quant-core = { workspace = true }
+rust_decimal = { workspace = true }
