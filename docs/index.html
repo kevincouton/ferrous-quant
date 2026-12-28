@@ -59,6 +59,27 @@ label.chk { display:inline-flex; align-items:center; gap:7px; margin:6px 14px 0 
 input[type=range] { width:100%; accent-color:var(--accent); }
 .score-big { font-size:42px; font-weight:700; color:var(--accent); }
 .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; }
+
+  /* Live lab */
+  .lab-controls { display:grid; grid-template-columns:1fr; gap:14px; }
+  .scen-btns { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+  .scen-btn { background:var(--chip); color:var(--dim); border:1px solid var(--border); border-radius:999px; padding:5px 13px; font-size:13px; cursor:pointer; }
+  .scen-btn.on { background:var(--accent); color:#0d1117; border-color:var(--accent); font-weight:600; }
+  .ctl { margin-top:10px; }
+  .ctl-row { display:flex; justify-content:space-between; font-size:13.5px; margin-bottom:2px; }
+  .ctl-row span:last-child { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; color:var(--accent); font-weight:600; }
+  .lab-status { font-size:12.5px; color:var(--dim); margin:10px 0 0; }
+  .lab-select { background:var(--bg); border:1px solid var(--border); color:var(--text); border-radius:6px; padding:4px 8px; font-size:13px; }
+  .lab-table { width:100%; border-collapse:collapse; font-size:14px; }
+  .lab-table th, .lab-table td { padding:8px 10px; border-bottom:1px solid var(--border); text-align:right; }
+  .lab-table th:first-child, .lab-table td:first-child { text-align:left; color:var(--dim); }
+  .lab-table th { font-size:12.5px; color:var(--text); font-weight:600; }
+  .metric-better { color:#3fb950; font-weight:600; }
+  .legend { display:flex; gap:18px; font-size:13px; color:var(--dim); margin:8px 0 4px; flex-wrap:wrap; }
+  .swatch { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
+  .insight { background:#0b0f14; border-left:3px solid var(--accent); border-radius:6px; padding:12px 14px; font-size:14px; margin-top:12px; }
+  .note-list { margin:8px 0 0; padding-left:20px; font-size:13.5px; color:var(--dim); }
+  .note-list li { margin-bottom:6px; }
 </style>
 </head>
 <body>
@@ -66,10 +87,98 @@ input[type=range] { width:100%; accent-color:var(--accent); }
   <span class="badge accent">Rust 1.85+ &middot; 10 crates</span>
   <h1>Ferrous <span class="accent">Quant</span></h1>
   <p class="tagline">Rationalizing quantitative finance domain knowledge through idiomatic Rust, explicit design patterns, and rigorous testing.</p>
-  <div class="actions"><a class="btn primary" href="https://github.com/kevincouton/ferrous-quant" target="_blank" rel="noopener">View on GitHub</a><a class="btn " href="https://github.com/kevincouton/ferrous-quant/tree/main/crates" target="_blank" rel="noopener">Crate source</a></div>
+  <div class="actions"><a class="btn primary" href="#lab">Try the live lab ↓</a><a class="btn primary" href="https://github.com/kevincouton/ferrous-quant" target="_blank" rel="noopener">View on GitHub</a><a class="btn " href="https://github.com/kevincouton/ferrous-quant/tree/main/crates" target="_blank" rel="noopener">Crate source</a></div>
 </div></header>
-<nav class="top"><div class="wrap"><a href="#philosophy">Pillars</a><a href="#architecture">Architecture</a><a href="#crates">Crates</a><a href="#quickstart">Quick start</a></div></nav>
+<nav class="top"><div class="wrap"><a href="#lab">Live lab</a><a href="#philosophy">Pillars</a><a href="#architecture">Architecture</a><a href="#crates">Crates</a><a href="#quickstart">Quick start</a></div></nav>
 <main><div class="wrap">
+
+<h2 id="lab" style="margin-top:0">Live risk &amp; backtest lab</h2>
+<p class="muted">Compare buy-and-hold against a moving-average crossover on the same synthetic price path — vary volatility, drift, and trading fees and watch Sharpe, VaR, CVaR, and drawdown respond in real time. Runs locally in your browser via WebAssembly; no installation, no API keys.</p>
+
+<div class="grid g2" style="margin-top:16px">
+  <div class="card">
+    <h3>Market &amp; strategy assumptions</h3>
+    <div class="scen-btns" id="scen-btns">
+      <button class="scen-btn on" data-scen="0">Crash &amp; recovery</button>
+      <button class="scen-btn" data-scen="1">Bull trend</button>
+      <button class="scen-btn" data-scen="2">Sideways chop</button>
+      <button class="scen-btn" data-scen="3">Bear slide</button>
+    </div>
+    <div class="ctl">
+      <div class="ctl-row"><span>Annual drift</span><span id="v-drift">10%</span></div>
+      <input type="range" id="s-drift" min="-15" max="25" step="1" value="10">
+    </div>
+    <div class="ctl">
+      <div class="ctl-row"><span>Annual volatility</span><span id="v-vol">20%</span></div>
+      <input type="range" id="s-vol" min="5" max="60" step="1" value="20">
+    </div>
+    <div class="ctl">
+      <div class="ctl-row"><span>Cost per trade (commission + slippage)</span><span id="v-fee">15 bps (0.15%)</span></div>
+      <input type="range" id="s-fee" min="0" max="50" step="1" value="15">
+    </div>
+    <div class="ctl">
+      <div class="ctl-row"><span>Moving-average windows (fast / slow)</span><span id="v-ma">20 / 100</span></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <input type="range" id="s-fast" min="5" max="50" step="1" value="20" aria-label="Fast moving average window">
+        <input type="range" id="s-slow" min="30" max="200" step="5" value="100" aria-label="Slow moving average window">
+      </div>
+    </div>
+    <div class="ctl">
+      <div class="ctl-row"><span>Annual risk-free rate (Sharpe)</span><span id="v-rf">3%</span></div>
+      <input type="range" id="s-rf" min="0" max="10" step="0.5" value="3">
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:14px;font-size:13.5px;color:var(--dim)">
+      <label>Horizon <select class="lab-select" id="s-days"><option value="252">1 year</option><option value="504" selected>2 years</option><option value="756">3 years</option><option value="1260">5 years</option></select></label>
+      <label>VaR level <select class="lab-select" id="s-pct"><option value="0.9">90%</option><option value="0.95" selected>95%</option><option value="0.99">99%</option></select></label>
+      <button class="scen-btn" id="b-reseed" style="border-radius:8px;padding:6px 12px;color:var(--text)">New price path</button>
+      <button class="scen-btn" id="b-reset" style="border-radius:8px;padding:6px 12px;color:var(--text)">Reset</button>
+    </div>
+    <p class="lab-status" id="lab-status">Loading WebAssembly risk engine&hellip;</p>
+  </div>
+
+  <div class="card">
+    <h3>Results ($10,000 starting equity)</h3>
+    <div style="overflow-x:auto">
+      <table class="lab-table">
+        <thead><tr><th>Metric</th><th>Buy &amp; hold</th><th>MA crossover</th></tr></thead>
+        <tbody>
+          <tr><td>Final equity</td><td id="bh-eq">—</td><td id="ma-eq">—</td></tr>
+          <tr><td>Total return</td><td id="bh-ret">—</td><td id="ma-ret">—</td></tr>
+          <tr><td>Annualized Sharpe</td><td id="bh-sh">—</td><td id="ma-sh">—</td></tr>
+          <tr><td>Max drawdown</td><td id="bh-dd">—</td><td id="ma-dd">—</td></tr>
+          <tr><td id="lbl-var">Daily VaR (95%)</td><td id="bh-var">—</td><td id="ma-var">—</td></tr>
+          <tr><td id="lbl-cvar">Daily CVaR (95%)</td><td id="bh-cvar">—</td><td id="ma-cvar">—</td></tr>
+          <tr><td>Position changes (trades)</td><td id="bh-tr">—</td><td id="ma-tr">—</td></tr>
+          <tr><td>Fees paid</td><td id="bh-fees">—</td><td id="ma-fees">—</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="insight" id="lab-insight">Running the simulation&hellip;</div>
+  </div>
+</div>
+
+<div class="grid g2" style="margin-top:14px">
+  <div class="card">
+    <h3>Equity curves</h3>
+    <div class="legend"><span><span class="swatch" style="background:#58a6ff"></span>Buy &amp; hold</span><span><span class="swatch" style="background:#e3b341"></span>MA crossover</span></div>
+    <svg id="eq-chart" viewBox="0 0 640 220" style="width:100%;height:auto;display:block"></svg>
+  </div>
+  <div class="card">
+    <h3>Drawdown from peak</h3>
+    <div class="legend"><span>Peak-to-trough decline of portfolio equity (computed by <code>quant-risk</code>)</span></div>
+    <svg id="dd-chart" viewBox="0 0 640 220" style="width:100%;height:auto;display:block"></svg>
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px">
+  <h3>What actually runs here (and what does not)</h3>
+  <ul class="note-list">
+    <li><b>Risk metrics run the repository's real Rust code.</b> The unmodified <code>crates/quant-risk/src/lib.rs</code> is compiled to WebAssembly (<code>tools/lab-wasm/</code>): Sharpe via <code>RollingStats::sharpe_ratio</code> (given daily risk-free rate = annual &divide; 252), max drawdown via <code>RollingStats::max_drawdown</code> over portfolio equity, and VaR / CVaR via <code>historical_var</code> / <code>historical_cvar</code>. Those two functions return return-quantiles (negative for losses); here they are shown as positive loss magnitudes.</li>
+    <li><b>The portfolio loop is a documented lab harness, not <code>quant-backtest</code>'s <code>BacktestEngine</code>.</b> Upstream <code>BacktestEngine::run</code> currently leaves <code>max_drawdown</code> and <code>sharpe_ratio</code> as <code>TODO</code> and uses simplified one-share fills (see <a href="https://github.com/kevincouton/ferrous-quant/blob/main/crates/quant-backtest/src/lib.rs">crates/quant-backtest/src/lib.rs</a>). The harness here holds weights 0 or 1 in a single asset (cash earns 0%), executes position changes at close with no intraday look-ahead, and deducts cost &times; turnover from equity.</li>
+    <li><b>Data is synthetic and illustrative</b> — seeded geometric Brownian motion with scenario regimes, never live market prices, and no trading takes place. MA crossover computes simple moving averages of closes and goes long when the fast average exceeds the slow one. Past or simulated performance does not predict future returns; not investment advice.</li>
+  </ul>
+</div>
+
 
 <h2 id="philosophy">Three pillars</h2>
 <div class="grid g3">
@@ -116,4 +225,156 @@ function filt(){
 }
 q.addEventListener('input', filt); filt();
 </script>
+
+<script>
+(function(){
+  let W = null;
+  const state = { scen: 0, seed: 42 };
+  const $ = id => document.getElementById(id);
+  const fmtPct = v => (v * 100).toFixed(2) + '%';
+  const fmtMoney = v => '$' + v.toLocaleString('en-US', {maximumFractionDigits: 0});
+
+  function bind() {
+    const ids = ['s-drift','s-vol','s-fee','s-fast','s-slow','s-rf','s-days','s-pct'];
+    ids.forEach(id => $(id).addEventListener('input', run));
+    document.querySelectorAll('#scen-btns .scen-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#scen-btns .scen-btn').forEach(b => b.classList.remove('on'));
+        btn.classList.add('on');
+        state.scen = parseInt(btn.dataset.scen, 10);
+        run();
+      });
+    });
+    $('b-reseed').addEventListener('click', () => { state.seed = (state.seed * 1664525 + 1013904223) % 100000; run(); });
+    $('b-reset').addEventListener('click', () => {
+      $('s-drift').value = 10; $('s-vol').value = 20; $('s-fee').value = 15;
+      $('s-fast').value = 20; $('s-slow').value = 100; $('s-rf').value = 3;
+      $('s-days').value = 504; $('s-pct').value = '0.95';
+      document.querySelector('#scen-btns .scen-btn[data-scen="0"]').click();
+    });
+  }
+
+  function run() {
+    const drift = Number($('s-drift').value), vol = Number($('s-vol').value);
+    const feeBps = Number($('s-fee').value), fast = Number($('s-fast').value), slow = Number($('s-slow').value);
+    const rf = Number($('s-rf').value), pct = Number($('s-pct').value), days = Number($('s-days').value);
+    $('v-drift').textContent = drift + '%';
+    $('v-vol').textContent = vol + '%';
+    $('v-fee').textContent = feeBps + ' bps (' + (feeBps/100).toFixed(2) + '%)';
+    $('v-ma').textContent = fast + ' / ' + slow + (slow < fast ? ' (clamped)' : '');
+    $('v-rf').textContent = rf + '%';
+    $('lbl-var').textContent = 'Daily VaR (' + Math.round(pct*100) + '%)';
+    $('lbl-cvar').textContent = 'Daily CVaR (' + Math.round(pct*100) + '%)';
+
+    if (!W) return;
+    const inPtr = W.lab_input_ptr();
+    new Float64Array(W.memory.buffer, inPtr, 10).set([state.seed, days, drift/100, vol/100, feeBps/10000, fast, slow, rf/100, pct, state.scen]);
+    const outPtr = W.lab_run(inPtr, 10);
+    const out = new Float64Array(W.memory.buffer, outPtr, 24 + 3*days);
+    const bh = Array.from(out.slice(1, 9));   // eq, ret, sharpe, dd, var, cvar, fees, trades
+    const ma = Array.from(out.slice(9, 17));
+    const base = 24;
+    const prices = out.slice(base, base + days);
+    const eqBH = Array.from(out.slice(base + days, base + 2*days));
+    const eqMA = Array.from(out.slice(base + 2*days, base + 3*days));
+
+    $('bh-eq').textContent = fmtMoney(bh[0]); $('ma-eq').textContent = fmtMoney(ma[0]);
+    $('bh-ret').textContent = fmtPct(bh[1]); $('ma-ret').textContent = fmtPct(ma[1]);
+    $('bh-sh').textContent = bh[2].toFixed(2); $('ma-sh').textContent = ma[2].toFixed(2);
+    $('bh-dd').textContent = fmtPct(bh[3]); $('ma-dd').textContent = fmtPct(ma[3]);
+    $('bh-var').textContent = fmtPct(bh[4]); $('ma-var').textContent = fmtPct(ma[4]);
+    $('bh-cvar').textContent = fmtPct(bh[5]); $('ma-cvar').textContent = fmtPct(ma[5]);
+    $('bh-tr').textContent = String(Math.round(bh[7])); $('ma-tr').textContent = String(Math.round(ma[7]));
+    $('bh-fees').textContent = fmtMoney(bh[6]); $('ma-fees').textContent = fmtMoney(ma[6]);
+
+    const mark = (idB, idM, maBetter) => {
+      $(idB).classList.toggle('metric-better', !maBetter);
+      $(idM).classList.toggle('metric-better', maBetter);
+    };
+    mark('bh-ret','ma-ret', ma[1] > bh[1]);
+    mark('bh-sh','ma-sh', ma[2] > bh[2]);
+    mark('bh-dd','ma-dd', ma[3] < bh[3]);
+    $('bh-eq').classList.remove('metric-better'); $('ma-eq').classList.remove('metric-better');
+    mark('bh-var','ma-var', ma[4] < bh[4]);
+    mark('bh-cvar','ma-cvar', ma[5] < bh[5]);
+
+    const ddDiff = (bh[3] - ma[3]) * 100;
+    const retDiff = (ma[1] - bh[1]) * 100;
+    const direction = ddDiff >= 0 ? 'lowered' : 'increased';
+    $('lab-insight').innerHTML = 'Over ' + (days/252) + ' year(s), MA crossover <b>' + direction + ' max drawdown by ' + Math.abs(ddDiff).toFixed(1) +
+      ' percentage points</b> and made <b>' + (retDiff >= 0 ? '+' : '') + retDiff.toFixed(1) + '%</b> return relative to buy &amp; hold, across <b>' +
+      Math.round(ma[7]) + ' trades</b> costing <b>' + fmtMoney(ma[6]) + '</b> in fees. Trades execute at close; changing the cost slider shows fee drag instantly.';
+
+    drawEquity(eqBH, eqMA, days);
+    drawDrawdown(eqBH, eqMA, bh[3], ma[3]);
+  }
+
+  function drawEquity(a, b, n) {
+    const W_=640, H_=220, L=58, R=14, T=14, B=28;
+    const all = a.concat(b);
+    const min = Math.min.apply(null, all) * 0.97, max = Math.max.apply(null, all) * 1.03;
+    const x = i => L + (W_ - L - R) * i / (n - 1);
+    const y = v => T + (H_ - T - B) * (1 - (v - min) / (max - min || 1));
+    const stride = Math.max(1, Math.floor(n / 350));
+    const path = arr => arr.filter((_,i)=> i % stride === 0 || i === n-1).map((v,k,list) => {
+      const idx = k === list.length-1 ? n-1 : Math.round(k*stride);
+      return (k===0?'M':'L') + x(idx).toFixed(1) + ',' + y(v).toFixed(1);
+    }).join(' ');
+    let grid = '';
+    for (let g=0; g<=4; g++) {
+      const val = min + (max-min)*g/4;
+      const yy = y(val);
+      grid += '<line x1="'+L+'" x2="'+(W_-R)+'" y1="'+yy+'" y2="'+yy+'" stroke="#2d333b" stroke-width="1"/>' +
+              '<text x="'+(L-6)+'" y="'+(yy+4)+'" fill="#9da7b3" font-size="10" text-anchor="end">$'+(val/1000).toFixed(1)+'k</text>';
+    }
+    $('eq-chart').innerHTML = grid +
+      '<path d="'+path(a)+'" fill="none" stroke="#58a6ff" stroke-width="2"/>' +
+      '<path d="'+path(b)+'" fill="none" stroke="#e3b341" stroke-width="2"/>';
+  }
+
+  function drawDown(a, b, maxA, maxB) {
+    const W_=640, H_=220, L=58, R=14, T=14, B=28;
+    const n = a.length;
+    const peak = (arr) => { const out=[]; let p=arr[0]; for(const v of arr){ if(v>p) p=v; out.push((p-v)/p); } return out; };
+    const da = peak(a), db = peak(b);
+    const maxD = Math.max(maxA, maxB, 0.02) * 1.1;
+    const x = i => L + (W_ - L - R) * i / (n - 1);
+    const y = v => T + (H_ - T - B) * (v / maxD);
+    const stride = Math.max(1, Math.floor(n / 350));
+    const path = arr => arr.filter((_,i)=> i % stride === 0 || i === n-1).map((v,k,list) => {
+      const idx = k === list.length-1 ? n-1 : Math.round(k*stride);
+      return (k===0?'M':'L') + x(idx).toFixed(1) + ',' + y(v).toFixed(1);
+    }).join(' ');
+    let grid = '';
+    for (let g=0; g<=4; g++) {
+      const val = maxD*g/4;
+      const yy = y(val);
+      grid += '<line x1="'+L+'" x2="'+(W_-R)+'" y1="'+yy+'" y2="'+yy+'" stroke="#2d333b" stroke-width="1"/>' +
+              '<text x="'+(L-6)+'" y="'+(yy+4)+'" fill="#9da7b3" font-size="10" text-anchor="end">-'+(val*100).toFixed(0)+'%</text>';
+    }
+    $('dd-chart').innerHTML = grid +
+      '<path d="'+path(da)+' L'+(W_-R)+','+y(0)+' L'+L+','+y(0)+' Z" fill="rgba(88,166,255,0.12)"/>' +
+      '<path d="'+path(da)+'" fill="none" stroke="#58a6ff" stroke-width="1.8"/>' +
+      '<path d="'+path(db)+'" fill="none" stroke="#e3b341" stroke-width="2"/>';
+  }
+
+  async function boot() {
+    bind();
+    const status = $('lab-status');
+    try {
+      const resp = await fetch('assets/lab.wasm');
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const bytes = await resp.arrayBuffer();
+      const { instance } = await WebAssembly.instantiate(bytes, {});
+      W = instance.exports;
+      status.textContent = 'Engine ready — quant-risk compiled to WebAssembly (' + (bytes.byteLength/1024).toFixed(0) + ' KB), running locally.';
+      run();
+    } catch (e) {
+      status.textContent = 'WebAssembly module failed to load (' + e.message + '). Check that docs/assets/lab.wasm is served.';
+    }
+  }
+  boot();
+})();
+</script>
+
 </body></html>

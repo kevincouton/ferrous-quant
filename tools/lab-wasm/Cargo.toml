@@ -1,0 +1,19 @@
+[package]
+name = "ferrous-lab-wasm"
+version = "0.1.0"
+edition = "2021"
+description = "WebAssembly bridge exposing ferrous-quant's quant-risk crate on synthetic backtests"
+
+# Standalone crate: intentionally NOT part of the root workspace.
+[workspace]
+
+[dependencies]
+rust_decimal = { version = "=1.43.0", default-features = false, features = ["maths"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+
+[lib]
+crate-type = ["cdylib", "rlib"]
