@@ -229,7 +229,7 @@ No `benches/` directories or `[[bench]]` targets exist in the committed workspac
 - **Broken or non-runnable recipes/configs as committed:**
   - `just e2e` / `cargo test --workspace --features e2e` fails because **no `e2e` feature is defined** in any `Cargo.toml`.
   - `just podman-up`, `podman-down`, `podman-logs`, and `podman-build` reference `deploy/compose.yml` and `deploy/Dockerfile`, neither of which is committed (`deploy/` directory is absent).
-  - The `coverage:` recipe line has a leading space before the recipe name in `Justfile` (`just` parsing should be checked before relying on it), and `book-chapter` hardcodes `ch0{{chapter}}_design_patterns`.
+  - Line 21 of `Justfile` (the `coverage` recipe) has a leading space before the recipe name, which is invalid `just` indentation, and `book-chapter` hardcodes `ch0{chapter}_design_patterns`. (`just` is not installed on `myserver` — `just: command not found` — so recipes were verified by source inspection rather than execution.)
 
 ---
 
