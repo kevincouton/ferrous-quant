@@ -61,15 +61,16 @@ impl OrderStatus {
         if self == next {
             return true;
         }
-        match (self, next) {
-            (Self::Pending, Self::Submitted | Self::Cancelled | Self::Rejected) => true,
+        matches!(
+            (self, next),
             (
+                Self::Pending,
+                Self::Submitted | Self::Cancelled | Self::Rejected
+            ) | (
                 Self::Submitted,
                 Self::PartiallyFilled | Self::Filled | Self::Cancelled | Self::Rejected,
-            ) => true,
-            (Self::PartiallyFilled, Self::Filled | Self::Cancelled) => true,
-            _ => false,
-        }
+            ) | (Self::PartiallyFilled, Self::Filled | Self::Cancelled)
+        )
     }
 }
 

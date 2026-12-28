@@ -80,8 +80,7 @@ fn main() -> Result<()> {
             let mut sma = Sma::new(period);
             let mut last = None;
             for s in parse_decimals(&values)? {
-                let c = Decimal::from(s);
-                last = sma.update(&Bar::new(0, c, c, c, c, 1));
+                last = sma.update(&Bar::new(0, s, s, s, s, 1));
             }
             match last {
                 Some(v) => println!("{v}"),

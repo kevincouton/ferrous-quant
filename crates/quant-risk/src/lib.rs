@@ -129,7 +129,7 @@ mod tests {
 
     #[test]
     fn var_computes_percentile() {
-        let returns: Vec<Decimal> = (1..=100).map(|i| Decimal::from(i)).collect();
+        let returns: Vec<Decimal> = (1..=100).map(Decimal::from).collect();
         let var = historical_var(&returns, 0.95).unwrap();
         // 95% VaR should be around the 5th percentile
         assert!(var >= Decimal::from(1) && var <= Decimal::from(10));

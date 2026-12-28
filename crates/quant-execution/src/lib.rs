@@ -4,7 +4,6 @@
 
 use quant_core::order::{Order, OrderStatus};
 use quant_core::price::{Price, Quantity};
-use quant_core::symbol::Symbol;
 use std::collections::HashMap;
 
 /// A fill event from an execution venue.
@@ -41,7 +40,10 @@ pub enum ExecutionError {
     /// Connection lost.
     NotConnected,
     /// Order rejected.
-    Rejected { reason: String },
+    Rejected {
+        /// Reason the order was rejected.
+        reason: String,
+    },
     /// Order not found.
     NotFound,
     /// Internal error.
@@ -131,6 +133,7 @@ impl ExecutionVenue for PaperVenue {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use quant_core::symbol::Symbol;
 
     #[tokio::test]
     async fn paper_venue_submits_and_fills() {

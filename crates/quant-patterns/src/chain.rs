@@ -1,9 +1,11 @@
 //! Chain of Responsibility for pre-trade risk checks.
 
+type RiskCheckFn = Box<dyn Fn(f64) -> Result<(), String> + Send + Sync>;
+
 /// Ordered list of checks evaluated in sequence until one rejects.
 #[derive(Default)]
 pub struct RiskChain {
-    checks: Vec<(String, Box<dyn Fn(f64) -> Result<(), String> + Send + Sync>)>,
+    checks: Vec<(String, RiskCheckFn)>,
 }
 
 impl RiskChain {

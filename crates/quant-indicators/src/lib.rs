@@ -91,6 +91,11 @@ impl Ema {
         }
     }
 
+    /// Configured EMA period.
+    pub fn period(&self) -> usize {
+        self.period
+    }
+
     /// Latest value.
     pub fn value(&self) -> Option<Decimal> {
         self.ema
@@ -265,14 +270,14 @@ impl Indicator for BollingerBands {
     }
 }
 
-fn bar(close: i64) -> Bar {
-    let c = Decimal::from(close);
-    Bar::new(0, c, c, c, c, 1)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn bar(close: i64) -> Bar {
+        let c = Decimal::from(close);
+        Bar::new(0, c, c, c, c, 1)
+    }
 
     #[test]
     fn sma_computes_average() {

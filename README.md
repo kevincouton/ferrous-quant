@@ -155,7 +155,7 @@ cargo build --workspace
 
 ### Run with Podman
 
-> **Status note:** `Justfile` defines `podman-*` recipes, but `deploy/compose.yml` and `deploy/Dockerfile` are **not currently committed** in this repository, so these container commands are not runnable out of the box yet.
+> **Status note:** `deploy/compose.yml` and `deploy/Dockerfile` are **not currently committed** in this repository, so `just podman-up` and `just podman-build` fail their preflight check by default. The recipes accept `COMPOSE_FILE` / `DOCKERFILE` environment overrides (e.g. `COMPOSE_FILE=/path/to/compose.yml just podman-up`).
 
 ```bash
 # Start the full stack
@@ -170,24 +170,24 @@ podman run --rm -it ferrous-quant-cli:latest --help
 
 ### Run Tests
 
-Currently **49 unit tests + 2 doc tests (51 total)** pass across all 10 crates — verified from a clean clone with `cargo test --workspace --locked`:
+Currently **49 unit tests + 2 doc tests (51 total)** pass across all 10 crates with **zero clippy warnings** under strict `-D warnings` — verified with `just check` and `just test` on `myserver` (`just 1.59.0`):
 
 ```bash
-# All committed tests (49 unit + 2 doc tests passing)
+# Via Justfile (recommended)
+just test          # cargo test --workspace -> 51 tests passing
+just check         # cargo fmt --check + clippy --all-targets --all-features -D warnings -> clean
+just book-chapter 1  # run a book chapter by number (1-6) or binary name
+
+# Direct cargo equivalents
 cargo test --workspace --locked
-
-# Check formatting and run clippy (warnings are non-blocking; -D warnings currently fails)
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets
-
-# Run all 6 educational examples
+cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo run -p quant-book --bin ch01_design_patterns
 ```
 
-Notes on tooling flags previously documented here:
-- `cargo test --workspace --features e2e` **fails** — no `e2e` feature is defined in the manifests yet.
-- `cargo bench --workspace` runs **0 benchmarks** — no `benches/` targets are committed yet.
-- `cargo llvm-cov` requires installing `cargo-llvm-cov` separately (note: run `cargo llvm-cov` alone, never inside tests that spawn nested `cargo` commands).
+Notes on other recipes and flags:
+- `just e2e` exits 0 with an informational notice; direct `cargo test --workspace --features e2e` still fails because no `e2e` feature is defined in the manifests yet.
+- `just bench` (`cargo bench --workspace`) compiles and exits 0, but runs **0 benchmarks** — no `benches/` targets are committed yet.
+- `just coverage` (`cargo llvm-cov --workspace --html`) checks that `cargo llvm-cov` is installed and prints install instructions if missing (run `cargo llvm-cov` standalone, never inside tests that spawn nested `cargo` commands).
 
 See [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md) for measured per-crate results and clippy breakdown.
 

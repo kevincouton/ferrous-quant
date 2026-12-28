@@ -1,7 +1,7 @@
 # Ferrous Quant — Comprehensive Test Report
 
 **Report Date:** 2026-12-28 (supersedes the 2025-07-03 report)
-**Verified Commit:** `240bd79` (`main`, workspace repair + doc alignment)
+**Verified Commit:** `main` (clippy-clean + Justfile repair commit; see git history)
 **Verified Environment:** `myserver` (Fedora 44, x86_64), `rustc 1.100.1 (20ddd0171 2026-11-25)` (workspace MSRV `1.85`, edition `2024`, `resolver = "3"`)
 **Test Command:** `CARGO_BUILD_JOBS=4 cargo test --workspace --locked`
 
@@ -11,21 +11,21 @@
 
 ## Executive Summary
 
-Ferrous Quant is a Rust quantitative finance workspace of 10 crates containing **4,588 lines of Rust** under `crates/` and **51 passing tests** (49 unit + 2 doc tests, 0 ignored, 0 failed).
+Ferrous Quant is a Rust quantitative finance workspace of 10 crates containing **4,605 lines of Rust** under `crates/` and **51 passing tests** (49 unit + 2 doc tests, 0 ignored, 0 failed).
 
 ### Key Metrics (Measured on `240bd79`)
 
 | Metric | Value |
 |--------|-------|
-| Rust lines of code (`crates/**/*.rs`) | 4,588 |
+| Rust lines of code (`crates/**/*.rs`) | 4,605 |
 | Unit Tests | 49 passed, 0 failed |
 | Doc Tests | 2 passed, 0 failed, 0 ignored |
 | Total Passing | **51** (100% of committed tests pass) |
 | Integration Tests | 0 (no `tests/` directories committed) |
 | E2E Tests | 0 (no `e2e` Cargo feature is defined — see §5) |
-| Format Check | Clean (`cargo fmt --all` applied) |
-| Clippy (`cargo clippy --workspace --all-targets`) | Exit 0 — 11 code warning locations + 9 unused-workspace-dependency manifest warnings (all non-blocking) |
-| Benchmarks | 0 committed (`benches/` directories do not exist; `criterion` is declared in workspace deps only) |
+| Format Check | Clean (`just check` runs `cargo fmt --all -- --check` -> exit 0) |
+| Clippy (`just check` = `cargo clippy --workspace --all-targets --all-features -- -D warnings`) | **Exit 0 — 0 code warnings, 0 manifest warnings** |
+| Benchmarks | 0 committed (`just bench` verified exit 0, runs 0 benchmarks; `benches/` directories do not exist) |
 | WASM Lab Check (`./tools/build_lab.sh`) | 7 native harness tests + 4-scenario Node WASM smoke test pass (`docs/assets/lab.wasm` 145,986 bytes) |
 
 ---
@@ -193,63 +193,68 @@ At `α = 0.90`, `floor(0.10 × 15) = 1` → second-smallest return `-0.03`; retu
 ## 3. Code Quality Metrics
 
 ### Formatting
-- `cargo fmt --all` applied; `cargo fmt --all -- --check` clean for the committed sources.
+- `cargo fmt --all` applied and verified via `just check` (`cargo fmt --all -- --check` exits 0).
 
-### Clippy Analysis (`cargo clippy --workspace --all-targets`)
-- **Exit code:** 0 (non-blocking warnings only; no errors)
-- **Code warnings:** 11 distinct source locations with warning diagnostics by crate (the `quant-ibkr` location flags 2 undocumented fields on one line, so counting per-field `missing_docs` gives 12):
-
-| Crate | Code warnings |
-|-------|---------------|
-| `quant-book` | 1 |
-| `quant-cli` | 1 |
-| `quant-core` | 1 |
-| `quant-execution` | 2 |
-| `quant-ibkr` | 1 |
-| `quant-indicators` | 2 |
-| `quant-patterns` | 2 |
-| `quant-risk` | 1 |
-
-- **Manifest warnings:** 9 `unused_workspace_dependencies` warnings for root `Cargo.toml` entries not referenced by current crates (`axum`, `criterion`, `crossbeam`, `indexmap`, `mockall`, `num-traits`, `statrs`, `tokio-util`, `toml`).
-- Remaining warnings are non-blocking `missing_docs` struct-field notes, minor style lints (`redundant_closure`, `useless_conversion`, `unused_mut`, `unused_imports`, `match_like_matches_macro`), one dead test helper / unused `Ema.period` field, and the `observer.rs:88` wide-pointer comparison (suggested fix: `std::ptr::addr_eq`).
-- **CI implication:** `cargo clippy --workspace --all-targets -- -D warnings` (as run by `just check`) would currently FAIL on these warnings; run without `-D warnings` or clean them up first.
+### Clippy Analysis (`just check`)
+`just check` runs:
+```bash
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+```
+- **Result:** **exit code 0, 0 warnings, 0 errors** (verified with `just 1.59.0` on `myserver`).
+- All previously reported clippy/code/manifest warnings were cleaned up in the clippy + Justfile maintenance commit:
+  - `matches!` macro in `OrderStatus::can_transition_to`, `std::ptr::addr_eq` in observer `detach`, type alias for `RiskChain` closure list, `addr_eq` + `Decimal::from` method reference in tests.
+  - Missing doc comments added to `quant-execution` `Rejected.reason` and `quant-ibkr` `OrderRejected` fields; unused test import moved into `#[cfg(test)] mod tests`; `Ema::period()` getter added and test `bar` helper scoped inside `mod tests`.
+  - `quant-book` ch03 now actually feeds bars into `BollingerBands` via `Indicator::update(&mut bb, &b)` (previously `bb` was never updated so Bollinger bands never printed — this also resolves the `unused_mut` warning and makes the chapter demonstrate all four indicators).
+  - Unused manifest dependencies removed from `quant-book` (`quant-data`, `quant-execution`, `tracing-subscriber`) and 12 now-unused entries removed from root `[workspace.dependencies]` (`axum`, `criterion`, `crossbeam`, `indexmap`, `mockall`, `num-traits`, `statrs`, `tokio-util`, `toml`, plus the 3 entries orphaned by `quant-book`). `Cargo.lock` updated accordingly.
+- Note: this cleanup also removed the unused `criterion` workspace dependency. To add real benchmarks later, re-add `criterion` to `[workspace.dependencies]` with a `[[bench]]` harness entry.
 
 ---
 
 ## 4. Benchmarks
 
-No `benches/` directories or `[[bench]]` targets exist in the committed workspace. Running `cargo bench --workspace` compiles the standard test harness in bench mode and executes **0 criterion benchmarks**. The README/TEST_REPORT previously listed 4 criterion suites (`bench_patterns`, `bench_indicators`, `bench_backtest`, `bench_risk`) that were never committed.
+No `benches/` directories or `[[bench]]` targets exist in the committed workspace. `just bench` (`cargo bench --workspace`) was verified to exit 0: it compiles release-mode test/bench harnesses and executes **0 benchmarks** (and would currently rebuild the release target tree on a cold cache, taking ~3 minutes with `CARGO_BUILD_JOBS=4`). The pre-repair report listed 4 criterion suites (`bench_patterns`, `bench_indicators`, `bench_backtest`, `bench_risk`) that were never committed.
 
 ---
 
 ## 5. CI/CD and Task Runner Reality
 
-- **No `.github/workflows/ci.yml` is committed** (`.github/` does not exist in the repo). Additionally, GitHub Actions is disabled account-wide on `kevincouton`'s repositories.
-- **Local `Justfile` exists** with working recipes: `build`, `build-release`, `test` (`cargo test --workspace`), `check` (runs clippy with `-D warnings`, which currently fails — see §3), `fix`, `docs`, `clean`, and `bench`.
-- **Broken or non-runnable recipes/configs as committed:**
-  - `just e2e` / `cargo test --workspace --features e2e` fails because **no `e2e` feature is defined** in any `Cargo.toml`.
-  - `just podman-up`, `podman-down`, `podman-logs`, and `podman-build` reference `deploy/compose.yml` and `deploy/Dockerfile`, neither of which is committed (`deploy/` directory is absent).
-  - Line 21 of `Justfile` (the `coverage` recipe) has a leading space before the recipe name, which is invalid `just` indentation, and `book-chapter` hardcodes `ch0{{chapter}}_design_patterns`. (`just` is not installed on `myserver` — `just: command not found` — so recipes were verified by source inspection rather than execution.)
+- **No `.github/workflows/ci.yml` is committed** (`.github/` does not exist in the repo), and GitHub Actions is disabled account-wide on `kevincouton`'s repositories. Local verification uses the Justfile and direct cargo commands.
+- **`just` is installed on `myserver`** via `dnf` (`just 1.59.0`).
+- **`Justfile` was rewritten and verified by executing recipes** (with `CARGO_BUILD_JOBS=4`):
+
+| Recipe / Command | Verified result |
+|------------------|-----------------|
+| `just --list` / `just --summary` | Parses cleanly (previous `coverage` indentation syntax error fixed) |
+| `just check` | Exit 0 — `cargo fmt --all -- --check` and clippy `--all-targets --all-features -D warnings` both clean |
+| `just test` | Exit 0 — 51 tests passing (49 unit + 2 doc) |
+| `just build` | Exit 0 |
+| `just docs` | Exit 0 (`--open` removed so it is headless-safe on `myserver`) |
+| `just bench` | Exit 0 — runs 0 benchmarks |
+| `just e2e` | Exit 0 — prints a clear notice that no `e2e` tests or Cargo feature are committed yet |
+| `just book-chapter <1-6>` and `just book-chapter ch05_risk_management` | Exit 0 for all 6 by number and by binary name (old hardcoded `design_patterns` suffix bug fixed) |
+| `just coverage` | Guarded preflight: checks `cargo llvm-cov --version` and prints install instructions if missing (not run on `myserver`; `cargo-llvm-cov` not installed there — also note `cargo-llvm-cov` nested-run hazard from `rustmetrics` incident) |
+| `just podman-up` (default paths) | Fails preflight cleanly with exit 1 and an actionable message because `deploy/compose.yml` is not committed; accepts `COMPOSE_FILE` / `DOCKERFILE` env overrides for `podman-up/down/logs` and `podman-build` |
+
+- Direct `cargo test --workspace --features e2e` still fails (feature does not exist); use `just e2e` or `just test` instead.
 
 ---
 
 ## 6. Local Run & Verification Commands (Verified Working)
 
 ```bash
-# Full workspace tests (49 unit + 2 doc tests passing)
+# Recommended: Justfile gates (both exit 0)
+just check    # fmt --check + clippy --all-targets --all-features -D warnings (0 warnings)
+just test     # 49 unit + 2 doc tests passing
+
+# Direct cargo equivalents (locked builds)
 CARGO_BUILD_JOBS=4 cargo test --workspace --locked
-
-# Format check
 cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --all-features -- -D warnings
 
-# Clippy (non-blocking warnings)
-cargo clippy --workspace --all-targets
-
-# Run all 6 book chapters
-for b in ch01_design_patterns ch02_market_data ch03_technical_indicators \
-         ch04_backtesting ch05_risk_management ch06_ibkr_integration; do
-    cargo run -q -p quant-book --bin "$b"
-done
+# Book chapters via just or cargo
+just book-chapter 1
+cargo run -q -p quant-book --bin ch01_design_patterns
 
 # CLI help and demo backtest
 cargo run -q -p quant-cli --bin ferrous-quant-cli -- --help
@@ -264,8 +269,7 @@ cargo run -q -p quant-cli --bin ferrous-quant-cli -- demo-backtest
 ## 7. Recommended Next Steps (Priority Order)
 
 1. **Review reconstructed APIs** against original design intent (`quant-core` types, `quant-data` providers, `quant-indicators`, reconstructed pattern modules).
-2. **Clean the 11 code clippy warning locations + unused manifest deps** so `just check` (`-D warnings`) and CI can pass cleanly.
-3. **Fix `Justfile`** (`coverage:` indentation, `e2e` recipe vs missing feature flag, `podman-*` paths) and either commit `deploy/` (compose + Dockerfile) and `docs/TESTING.md` or remove references to them from README/Justfile.
+2. ~~Clean clippy warnings and fix `Justfile`~~ — **DONE** (`just check` passes with `-D warnings` at 0 warnings; `Justfile` rewritten and recipes verified). Remaining hygiene: either commit `deploy/` (compose + Dockerfile) and `docs/TESTING.md` or remove stale references to them from README/`Justfile` defaults; define a real `e2e` feature + ignored integration tests if IB Gateway E2E is desired.
 4. **Expand unit/property tests** toward the pre-repair coverage (especially `quant-core` order transitions, `quant-risk` VaR/CVaR edge cases such as negative-only vs positive-only series, and `quant-backtest`).
 5. **Add real integration tests and benchmarks** under `tests/` and `benches/` before documenting them as present.
 

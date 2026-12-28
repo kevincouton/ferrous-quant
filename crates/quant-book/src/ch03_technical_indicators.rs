@@ -23,6 +23,7 @@ fn main() -> Result<()> {
         }
         let _ = ema.update(&b);
         let _ = rsi.update(&b);
+        let _ = Indicator::update(&mut bb, &b);
         if let Some((lo, mid, hi)) = bb.bands() {
             if i >= 38 {
                 println!("Bollinger bar {i}: lower={lo:.2} mid={mid:.2} upper={hi:.2}");

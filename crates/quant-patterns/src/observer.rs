@@ -85,7 +85,7 @@ impl<E: Event> Observable<E> for InMemoryObservable<E> {
     fn detach(&mut self, observer: &Arc<dyn Observer<E>>) {
         let ptr = Arc::as_ptr(observer);
         let mut obs = self.observers.write();
-        obs.retain(|o| Arc::as_ptr(o) != ptr);
+        obs.retain(|o| !std::ptr::addr_eq(Arc::as_ptr(o), ptr));
     }
 
     fn notify(&self, event: &E) {

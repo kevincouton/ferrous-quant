@@ -332,7 +332,12 @@ pub enum IbkrError {
     /// Protocol error.
     Protocol(String),
     /// Order rejected by IB.
-    OrderRejected { code: i32, message: String },
+    OrderRejected {
+        /// IB error code.
+        code: i32,
+        /// Human-readable IB rejection message.
+        message: String,
+    },
 }
 
 impl std::fmt::Display for IbkrError {
